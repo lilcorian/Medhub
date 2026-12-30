@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>醫學圖卡知識庫 | Medhub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased overflow-hidden flex">
+
+  <!-- 側邊欄 -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 w-80 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200">
+    <!-- 標題與新增按鈕 -->
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+          M
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight tracking-tight">Medhub 知識庫</h1>
+          <div id="syncStatus" class="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+            連線雲端中...
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="themeToggleBtn" title="切換深色/淺色" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+        <button id="closeSidebarBtn" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 新增與搜尋 -->
+    <div class="p-3 space-y-2.5 border-b border-slate-200 dark:border-slate-800">
+      <button id="openAddModalBtn" class="w-full py-2.5 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-medium text-sm flex items-center justify-center gap-2 shadow-sm transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        新增 HTML 圖卡
+      </button>
+      <div class="relative">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+        <input id="searchInput" type="text" placeholder="搜尋標題、標籤、科別..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-100 dark:bg-slate-800 rounded-lg border border-transparent focus:border-teal-500 focus:bg-white dark:focus:bg-slate-900 outline-none transition-all" />
+      </div>
+    </div>
+
+    <!-- 科別篩選 -->
+    <div class="px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-1.5" id="categoryBar"></div>
+
+    <!-- 圖卡清單 -->
+    <div id="cardList" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+  </aside>
+
+  <!-- 手機版側邊欄遮罩 -->
+  <div id="sidebarOverlay" class="fixed inset-0 bg-slate-900/40 z-20 hidden lg:hidden"></div>
+
+  <!-- 主畫面 -->
+  <main class="flex-1 flex flex-col min-w-0 h-full">
+    <!-- 頂部工具列 -->
+    <header class="h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="openSidebarBtn" class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="min-w-0">
+          <h2 id="viewerTitle" class="font-semibold text-sm sm:text-base truncate">請選擇一張圖卡</h2>
+          <div id="viewerMeta" class="text-xs text-slate-500 dark:text-slate-400 truncate"></div>
+        </div>
+      </div>
+
+      <div id="viewerActions" class="flex items-center gap-1.5 shrink-0 hidden">
+        <button id="openNewTabBtn" title="新分頁開啟 / 列印 PDF" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span class="hidden sm:inline">開啟 / 列印 PDF</span>
+        </button>
+        <button id="downloadBtn" title="下載 .html 檔" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </button>
+        <button id="editBtn" title="編輯" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        </button>
+        <button id="deleteBtn" title="刪除" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 預覽區域 -->
+    <div class="flex-1 relative bg-slate-100 dark:bg-slate-950 overflow-hidden">
+      <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-400">
+        <svg class="w-12 h-12 mb-3 opacity-50" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <p class="text-sm">點擊左側圖卡開始瀏覽，或點擊「新增 HTML 圖卡」匯入檔案</p>
+      </div>
+      <iframe id="previewFrame" class="w-full h-full border-0 bg-white hidden" sandbox="allow-same-origin allow-scripts allow-popups allow-modals"></iframe>
+    </div>
+  </main>
+
+  <!-- 新增 / 編輯 Modal -->
+  <div id="cardModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-base">新增 HTML 圖卡</h3>
+        <button id="closeModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="cardForm" class="p-5 overflow-y-auto space-y-4 flex-1">
+        <input type="hidden" id="editCardId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">圖卡標題 *</label>
+            <input id="inputTitle" type="text" required placeholder="例如：ARDS 臨床診斷指南" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-teal-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">科別分類 *</label>
+            <select id="inputCategory" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-teal-500">
+              <option value="胸腔/重症">胸腔/重症</option>
+              <option value="心臟">心臟</option>
+              <option value="消化">消化</option>
+              <option value="腎臟">腎臟</option>
+              <option value="感染">感染</option>
+              <option value="血液腫瘤">血液腫瘤</option>
+              <option value="放射腫瘤">放射腫瘤</option>
+              <option value="神經">神經</option>
+              <option value="骨科/復健">骨科/復健</option>
+              <option value="婦產/小兒">婦產/小兒</option>
+              <option value="臨床指引">臨床指引</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">標籤（用逗號分隔）</label>
+          <input id="inputTags" type="text" placeholder="例如：Berlin, 2024, 診斷" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 outline-none focus:border-teal-500" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">HTML 程式碼 *</label>
+            <label class="cursor-pointer text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              上傳 .html 檔案
+              <input id="fileUploadInput" type="file" accept=".html,.htm" class="hidden" />
+            </label>
+          </div>
+          <textarea id="inputHtml" required rows="10" placeholder="貼上完整的 <!DOCTYPE html> ... 程式碼，或點右上角上傳 .html 檔案" class="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 outline-none focus:border-teal-500"></textarea>
+        </div>
+      </form>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50 dark:bg-slate-900/50">
+        <button id="cancelModalBtn" type="button" class="px-4 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800">取消</button>
+        <button id="saveCardBtn" type="submit" form="cardForm" class="px-5 py-2 text-sm font-medium rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-sm">儲存並同步雲端</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase 雲端同步與主邏輯 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, addDoc, updateDoc, deleteDoc,
+      onSnapshot, query, orderBy, getDocs
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCuVYf2wP4pCLEuw794gapgM7Xl8VJ5D7M",
+      authDomain: "medhub-ea39d.firebaseapp.com",
+      projectId: "medhub-ea39d",
+      storageBucket: "medhub-ea39d.firebasestorage.app",
+      messagingSenderId: "374817834610",
+      appId: "1:374817834610:web:ce42c5217ddac448ed24eb"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const cardsCol = collection(db, "cards");
+
+    const DEFAULT_ARDS_HTML = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ARDS 臨床診斷詳盡指南</title>
+<style>
+  body { font-family: "Noto Sans TC", system-ui, -apple-system, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 24px; line-height: 1.5; }
+  .sheet { max-width: 960px; margin: 0 auto; background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  h1 { margin: 0 0 4px; font-size: 26px; color: #0f766e; }
+  .subtitle { font-size: 13px; color: #475569; margin-bottom: 20px; border-bottom: 2px solid #0f766e; padding-bottom: 12px; }
+  h2 { font-size: 16px; background: #f0fdfa; border-left: 4px solid #0f766e; padding: 6px 12px; margin: 22px 0 10px; color: #115e59; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #0f766e; color: #fff; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; font-size: 13px; background: #f8fafc; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; color: #0f766e; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  li { margin-bottom: 4px; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; color: #fff; }
+  .mild { background: #0284c7; } .mod { background: #d97706; } .sev { background: #dc2626; }
+  @media print { body { background: #fff; padding: 0; } .sheet { box-shadow: none; padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <h1>ARDS（急性呼吸窘迫症候群）臨床診斷詳盡指南</h1>
+  <div class="subtitle">依據 2012 Berlin Definition &amp; 2024 New Global Definition of ARDS</div>
+
+  <h2>1. 四大核心診斷標準（Timing / Origin / Imaging / Oxygenation）</h2>
+  <table>
+    <thead>
+      <tr><th style="width:18%">診斷面向</th><th style="width:38%">Berlin Definition (2012)</th><th style="width:44%">New Global Definition (2024) 重點新增</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>發病時間 (Timing)</strong></td><td>已知臨床誘因後 <strong>1 週內</strong> 出現急性惡化或新發呼吸症狀。</td><td>維持 <strong>1 週內</strong>（包含急慢性惡化）。</td></tr>
+      <tr><td><strong>水腫成因 (Origin)</strong></td><td>呼吸衰竭無法完全以心衰竭或體液過負荷解釋（無明確誘因需客觀評估如 Echo）。</td><td>同左；明確強調心因性水腫與 ARDS 可<strong>並存</strong>。</td></tr>
+      <tr><td><strong>影像學 (Imaging)</strong></td><td>CXR 或 Chest CT 見<strong>雙側浸潤影</strong>，無法完全以積液、肺塌陷或結節解釋。</td><td>新增<strong>床邊肺部超音波 (Lung Ultrasound)</strong> 作為替代影像工具。</td></tr>
+      <tr><td><strong>氧合障礙 (Oxygenation)</strong></td><td>需在 <strong>PEEP ≥ 5 cmH₂O</strong>（IMV/NIV）下評估：<br><span class="badge mild">Mild</span> 200 &lt; PaO₂/FiO₂ ≤ 300<br><span class="badge mod">Moderate</span> 100 &lt; PaO₂/FiO₂ ≤ 200<br><span class="badge sev">Severe</span> PaO₂/FiO₂ ≤ 100</td><td>新增 <strong>Non-intubated ARDS</strong>：<br>• 納入 <strong>HFNC ≥ 30 L/min</strong><br>• 允許 <strong>SpO₂/FiO₂ ≤ 315</strong>（前提 SpO₂ ≤ 97%）<br>• 資源受限情境可放寬 PEEP 條件。</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. 常見臨床誘因（Risk Factors）</h2>
+  <div class="grid">
+    <div class="box">
+      <h3>直接肺損傷（Direct）</h3>
+      <ul>
+        <li>肺炎（細菌、病毒、真菌，最常見）</li>
+        <li>胃內容物吸入（Aspiration）</li>
+        <li>肺挫傷（Pulmonary contusion）</li>
+        <li>溺水（Near drowning）</li>
+        <li>有毒氣體／煙霧吸入</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>間接肺損傷（Indirect）</h3>
+      <ul>
+        <li>敗血症（非肺部來源，最常見間接原因）</li>
+        <li>嚴重創傷／多發性骨折</li>
+        <li>急性胰臟炎（Acute pancreatitis）</li>
+        <li>大量輸血（TRALI）</li>
+        <li>藥物過量／中毒、嚴重燒傷</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>3. 重要鑑別診斷（ARDS Mimics）</h2>
+  <table>
+    <thead><tr><th style="width:28%">鑑別診斷</th><th>床邊關鍵線索與檢查</th></tr></thead>
+    <tbody>
+      <tr><td><strong>心因性肺水腫</strong></td><td>心臟病史、JVD、S3；Echo 見 LVEF 下降／E/e' &gt; 15；BNP 顯著升高；對利尿劑反應佳。</td></tr>
+      <tr><td><strong>彌漫性肺泡出血 (DAH)</strong></td><td>咳血、Hb 下降；BAL 灌洗液愈洗愈紅；常合併自體免疫疾病或凝血異常。</td></tr>
+      <tr><td><strong>急性間質性肺炎 / AE-ILD</strong></td><td>既有間質性肺病史；HRCT 見網狀影、蜂窩肺與磨玻璃影。</td></tr>
+      <tr><td><strong>急性嗜酸性白血球性肺炎 (AEP)</strong></td><td>發熱、近期抽菸史；BAL 嗜酸性球 &gt; 25%；對類固醇反應極佳。</td></tr>
+      <tr><td><strong>淋巴管癌病</strong></td><td>惡性腫瘤病史；CXR 見 Kerley B 線、縱膈淋巴結腫大。</td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>`;
+
+    const CATEGORIES = ["全部", "胸腔/重症", "心臟", "消化", "腎臟", "感染", "血液腫瘤", "放射腫瘤", "神經", "骨科/復健", "婦產/小兒", "臨床指引"];
+
+    let allCards = [];
+    let activeCategory = "全部";
+    let searchQuery = "";
+    let selectedCardId = null;
+
+    const els = {
+      syncStatus: document.getElementById("syncStatus"),
+      categoryBar: document.getElementById("categoryBar"),
+      cardList: document.getElementById("cardList"),
+      searchInput: document.getElementById("searchInput"),
+      viewerTitle: document.getElementById("viewerTitle"),
+      viewerMeta: document.getElementById("viewerMeta"),
+      viewerActions: document.getElementById("viewerActions"),
+      emptyState: document.getElementById("emptyState"),
+      previewFrame: document.getElementById("previewFrame"),
+      cardModal: document.getElementById("cardModal"),
+      modalTitle: document.getElementById("modalTitle"),
+      cardForm: document.getElementById("cardForm"),
+      editCardId: document.getElementById("editCardId"),
+      inputTitle: document.getElementById("inputTitle"),
+      inputCategory: document.getElementById("inputCategory"),
+      inputTags: document.getElementById("inputTags"),
+      inputHtml: document.getElementById("inputHtml"),
+      fileUploadInput: document.getElementById("fileUploadInput"),
+      sidebar: document.getElementById("sidebar"),
+      sidebarOverlay: document.getElementById("sidebarOverlay"),
+    };
+
+    // 深色模式
+    if (localStorage.getItem("medhub-theme") === "dark") {
+      document.documentElement.classList.add("dark");
+    }
+    document.getElementById("themeToggleBtn").onclick = () => {
+      document.documentElement.classList.toggle("dark");
+      localStorage.setItem("medhub-theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+    };
+
+    // 手機版側邊欄開關
+    const toggleSidebar = (show) => {
+      els.sidebar.classList.toggle("-translate-x-full", !show);
+      els.sidebarOverlay.classList.toggle("hidden", !show);
+    };
+    document.getElementById("openSidebarBtn").onclick = () => toggleSidebar(true);
+    document.getElementById("closeSidebarBtn").onclick = () => toggleSidebar(false);
+    els.sidebarOverlay.onclick = () => toggleSidebar(false);
+
+    // 渲染分類標籤
+    function renderCategories() {
+      els.categoryBar.innerHTML = "";
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement("button");
+        const active = cat === activeCategory;
+        btn.className = `px-2.5 py-1 text-xs rounded-full font-medium transition-colors ${
+          active
+            ? "bg-teal-600 text-white shadow-xs"
+            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+        }`;
+        btn.textContent = cat;
+        btn.onclick = () => {
+          activeCategory = cat;
+          renderCategories();
+          renderList();
+        };
+        els.categoryBar.appendChild(btn);
+      });
+    }
+
+    // 渲染左側清單
+    function renderList() {
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = allCards.filter(c => {
+        const matchCat = activeCategory === "全部" || c.category === activeCategory;
+        const matchQ = !q ||
+          (c.title || "").toLowerCase().includes(q) ||
+          (c.category || "").toLowerCase().includes(q) ||
+          (c.tags || []).some(t => t.toLowerCase().includes(q));
+        return matchCat && matchQ;
+      });
+
+      els.cardList.innerHTML = "";
+      if (filtered.length === 0) {
+        els.cardList.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">沒有符合條件的圖卡</div>`;
+        return;
+      }
+
+      filtered.forEach(card => {
+        const isSelected = card.id === selectedCardId;
+        const item = document.createElement("button");
+        item.className = `w-full text-left p-3 rounded-xl border transition-all ${
+          isSelected
+            ? "bg-teal-50 dark:bg-teal-950/50 border-teal-500 shadow-xs"
+            : "bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+        }`;
+        const tagsHtml = (card.tags || []).slice(0, 3).map(t =>
+          `<span class="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">#${t}</span>`
+        ).join("");
+
+        item.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-1">
+            <span class="font-semibold text-sm leading-snug text-slate-800 dark:text-slate-100 line-clamp-2">${card.title}</span>
+            <span class="shrink-0 px-1.5 py-0.5 text-[10px] font-medium rounded-md bg-teal-100/80 dark:bg-teal-900/60 text-teal-800 dark:text-teal-300">${card.category}</span>
+          </div>
+          <div class="flex flex-wrap gap-1 mt-1.5">${tagsHtml}</div>
+        `;
+        item.onclick = () => {
+          selectCard(card.id);
+          toggleSidebar(false);
+        };
+        els.cardList.appendChild(item);
+      });
+    }
+
+    // 選擇並預覽圖卡
+    function selectCard(id) {
+      selectedCardId = id;
+      const card = allCards.find(c => c.id === id);
+      if (!card) {
+        els.viewerTitle.textContent = "請選擇一張圖卡";
+        els.viewerMeta.textContent = "";
+        els.viewerActions.classList.add("hidden");
+        els.previewFrame.classList.add("hidden");
+        els.emptyState.classList.remove("hidden");
+        renderList();
+        return;
+      }
+
+      els.viewerTitle.textContent = card.title;
+      els.viewerMeta.textContent = `${card.category} · ${(card.tags || []).map(t => "#" + t).join(" ")}`;
+      els.viewerActions.classList.remove("hidden");
+      els.emptyState.classList.add("hidden");
+      els.previewFrame.classList.remove("hidden");
+      els.previewFrame.srcdoc = card.htmlContent || "";
+      renderList();
+    }
+
+    // 搜尋事件
+    els.searchInput.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderList();
+    });
+
+    // Modal 控制
+    const openModal = (card = null) => {
+      els.cardModal.classList.remove("hidden");
+      els.cardModal.classList.add("flex");
+      if (card) {
+        els.modalTitle.textContent = "編輯 HTML 圖卡";
+        els.editCardId.value = card.id;
+        els.inputTitle.value = card.title || "";
+        els.inputCategory.value = card.category || "臨床指引";
+        els.inputTags.value = (card.tags || []).join(", ");
+        els.inputHtml.value = card.htmlContent || "";
+      } else {
+        els.modalTitle.textContent = "新增 HTML 圖卡";
+        els.editCardId.value = "";
+        els.cardForm.reset();
+      }
+    };
+    const closeModal = () => {
+      els.cardModal.classList.add("hidden");
+      els.cardModal.classList.remove("flex");
+    };
+    document.getElementById("openAddModalBtn").onclick = () => openModal();
+    document.getElementById("closeModalBtn").onclick = closeModal;
+    document.getElementById("cancelModalBtn").onclick = closeModal;
+
+    // 讀取本機上傳的 .html 檔
+    els.fileUploadInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      els.inputHtml.value = text;
+      if (!els.inputTitle.value.trim()) {
+        els.inputTitle.value = file.name.replace(/\.html?$/i, "");
+      }
+      e.target.value = "";
+    });
+
+    // 儲存到 Firestore
+    els.cardForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById("saveCardBtn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "同步中...";
+
+      const payload = {
+        title: els.inputTitle.value.trim(),
+        category: els.inputCategory.value,
+        tags: els.inputTags.value.split(",").map(s => s.trim()).filter(Boolean),
+        htmlContent: els.inputHtml.value,
+        updatedAt: Date.now()
+      };
+
+      try {
+        const editId = els.editCardId.value;
+        if (editId) {
+          await updateDoc(doc(db, "cards", editId), payload);
+          selectedCardId = editId;
+        } else {
+          payload.createdAt = Date.now();
+          const ref = await addDoc(cardsCol, payload);
+          selectedCardId = ref.id;
+        }
+        closeModal();
+      } catch (err) {
+        alert("儲存失敗：" + err.message);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "儲存並同步雲端";
+      }
+    });
+
+    // 右上角操作按鈕
+    document.getElementById("openNewTabBtn").onclick = () => {
+      const card = allCards.find(c => c.id === selectedCardId);
+      if (!card) return;
+      const blob = new Blob([card.htmlContent], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+    };
+
+    document.getElementById("downloadBtn").onclick = () => {
+      const card = allCards.find(c => c.id === selectedCardId);
+      if (!card) return;
+      const blob = new Blob([card.htmlContent], { type: "text/html;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${card.title || "card"}.html`;
+      a.click();
+    };
+
+    document.getElementById("editBtn").onclick = () => {
+      const card = allCards.find(c => c.id === selectedCardId);
+      if (card) openModal(card);
+    };
+
+    document.getElementById("deleteBtn").onclick = async () => {
+      const card = allCards.find(c => c.id === selectedCardId);
+      if (!card) return;
+      if (!confirm(`確定要刪除「${card.title}」嗎？此動作會同步從雲端移除。`)) return;
+      try {
+        await deleteDoc(doc(db, "cards", card.id));
+        selectedCardId = null;
+      } catch (err) {
+        alert("刪除失敗：" + err.message);
+      }
+    };
+
+    // 初始化：若資料庫是空的，自動建立預載的 ARDS 圖卡
+    async function seedIfEmpty() {
+      const snap = await getDocs(cardsCol);
+      if (snap.empty) {
+        await addDoc(cardsCol, {
+          title: "ARDS 臨床診斷詳盡指南（Berlin 2012 & 2024）",
+          category: "胸腔/重症",
+          tags: ["ARDS", "Berlin", "2024", "診斷"],
+          htmlContent: DEFAULT_ARDS_HTML,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        });
+      }
+    }
+
+    // 即時監聽 Firestore
+    renderCategories();
+    seedIfEmpty().catch(() => {});
+
+    const q = query(cardsCol, orderBy("updatedAt", "desc"));
+    onSnapshot(q, (snapshot) => {
+      allCards = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      els.syncStatus.className = "flex items-center gap-1.5 text-[11px] text-emerald-600 dark:text-emerald-400";
+      els.syncStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>雲端已即時同步 (${allCards.length})`;
+
+      if (!selectedCardId && allCards.length > 0) {
+        selectCard(allCards[0].id);
+      } else if (selectedCardId) {
+        selectCard(selectedCardId);
+      } else {
+        renderList();
+      }
+    }, (error) => {
+      els.syncStatus.className = "flex items-center gap-1.5 text-[11px] text-rose-600 dark:text-rose-400";
+      els.syncStatus.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>同步失敗：${error.code}`;
+      console.error(error);
+    });
+  </script>
+</body>
+</html>
